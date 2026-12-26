@@ -28,7 +28,10 @@ export async function locateExperience(publicationId: string, scriptSrc?: string
     if (!response.ok) throw new Error(`Publication lookup failed (${response.status})`);
     const publication = await response.json();
     const address = publication?.configuration?.iframe_url;
-    if (typeof address !== 'string' || !address.trim()) throw new Error('Publication has no experience URL');
+    if (typeof address !== 'string' || !address.trim()) {
+      console.warn(`[Scenaro] Publication ${publicationId} cannot open: configuration.iframe_url is missing. Set the experience URL on this publication in Scenaro.`);
+      throw new Error('Publication has no experience URL');
+    }
     return experienceLocation(address, publicationId, language);
   } finally {
     clearTimeout(timeout);

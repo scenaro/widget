@@ -1,3 +1,5 @@
+import { defaultLabels } from './page-language';
+
 export interface AssistantCopy {
   name: string;
   role: string;
@@ -10,12 +12,13 @@ export function assistantCopy(
   dataset: { assistantName?: string; assistantRole?: string; chatLabel?: string; immersiveLabel?: string },
   floatingLabel: string,
 ): AssistantCopy {
+  const labels = defaultLabels();
   return {
-    name: text(dataset.assistantName, text(floatingLabel, 'Conseiller')),
-    role: text(dataset.assistantRole, 'Disponible'),
-    chatLabel: text(dataset.chatLabel, 'Par écrit'),
-    immersiveLabel: text(dataset.immersiveLabel, 'En immersion'),
-    waiting: 'Le chat écrit arrive bientôt.',
+    name: text(dataset.assistantName, text(floatingLabel, labels.adviser)),
+    role: text(dataset.assistantRole, labels.available),
+    chatLabel: text(dataset.chatLabel, labels.chat),
+    immersiveLabel: text(dataset.immersiveLabel, labels.immersive),
+    waiting: labels.waiting,
   };
 }
 
@@ -413,7 +416,7 @@ function choiceButton(action: 'chat' | 'immersive', label: string): HTMLButtonEl
   button.dataset.scenaroChoice = action;
   if (action === 'chat') {
     button.disabled = true;
-    button.title = 'Le chat écrit arrive bientôt.';
+    button.title = defaultLabels().waiting;
   }
   const icon = document.createElement('span');
   icon.className = 'scenaro-choice-icon';

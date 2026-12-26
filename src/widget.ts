@@ -1,13 +1,18 @@
 import { presentExperience, prepareExperience, whenIframeReady } from './experience-transition';
 import { assistantCopy, buildChooser, buildDockChoices, buildWaiting, ensureChooserStyles, isWideChooser, motionMs } from './chooser';
+import { defaultLabels } from './page-language';
 import { launcherMarkSvg } from './cover-loader';
-import { AppearanceName, appearanceOf, beginPageTakeover, createLoaderFrame, fadeLoader, IMMERSIVE_LOADER_STATUS, LOADER_FADE_MS, LOADER_HOLD_MS, LOADER_STATUS, PageTakeoverSession, pinHostPage, placeFixedBox, playLoader, visibleViewportBox } from './page-takeover';
+import { AppearanceName, appearanceOf, beginPageTakeover, createLoaderFrame, fadeLoader, IMMERSIVE_LOADER_STATUS, LOADER_FADE_MS, LOADER_HOLD_MS, PageTakeoverSession, pinHostPage, placeFixedBox, playLoader, visibleViewportBox } from './page-takeover';
 import { detectStorefront } from './storefront';
 import { avoidShopifyPreviewBar } from './shopify-preview';
 import { isIframeMessage, isWidgetPayload, postToIframe, redirectUrl } from './message-boundary';
 import { locateExperience } from './experience-location';
 import { installWidgetTelemetry } from './telemetry';
 import { CapabilityRequest, CapabilityResponse, CartRequest, ScenaroOpenConfig } from './types';
+
+/** Docked, the panel keeps this share of the window; a click takes the rest. */
+const DOCKED_SHARE = 66.667;
+const PANEL_SLIDE_MS = 480;
 
 type LaunchShell = 'appearance' | 'takeover' | 'fade' | 'chat';
 
@@ -476,8 +481,9 @@ export class ScenaroWidget {
     } else if (this.shell === 'takeover' || this.appearance !== 'panel') {
       await this.mountTakeover(iframe, sessionId);
     } else {
-      this.mountDockedPanel(iframe);
       this.iframe = iframe;
+      this.mountDockedPanel(iframe);
+      void this.presentDockedPanel(iframe);
     }
 
     if (sessionId !== this.sessionId) return;
@@ -575,7 +581,7 @@ export class ScenaroWidget {
   }
 
   private mountFloatingLauncher() {
-    const button = this.launcherRoot('floating', this.launcherLabel('floating', 'Conseiller'));
+    const button = this.launcherRoot('floating', this.launcherLabel('floating', defaultLabels().adviser));
     this.floatingButton = button;
     button.setAttribute('aria-expanded', 'false');
     button.addEventListener('click', (event) => {
@@ -642,7 +648,7 @@ export class ScenaroWidget {
       return;
     }
 
-    const button = this.launcherRoot('product', this.launcherLabel('product', 'Demander conseil'));
+    const button = this.launcherRoot('product', this.launcherLabel('product', defaultLabels().askAdvice));
     button.addEventListener('click', () => {
       const form = document.querySelector<HTMLElement>('#product_addtocart_form, form[action*="/cart/add"]');
       void this.open({
@@ -901,7 +907,7 @@ export class ScenaroWidget {
     this.setLaunchersHidden(false);
   }
 
-  /** Right-hand panel. The experience is already full-screen wide and clipped until a click. */
+  /** Right-hand panel. The experience fits the visible part, then the window after a click. */
   private mountDockedPanel(iframe: HTMLIFrameElement) {
     const overlay = document.createElement('div');
     overlay.id = 'scenaro-overlay';
@@ -937,14 +943,14 @@ export class ScenaroWidget {
       background: '#fff',
       boxShadow: '-24px 0 64px rgba(0, 0, 0, 0.35)',
       transform: 'translateX(100%)',
-      transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+      transition: `transform ${PANEL_SLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
       willChange: 'transform',
     });
 
     Object.assign(iframe.style, {
       position: 'absolute',
       inset: '0',
-      width: '100%',
+      width: `${DOCKED_SHARE}%`,
       height: '100%',
       zIndex: '0',
       // The docked iframe must not take the click. The catcher expands the panel first.
@@ -978,17 +984,27 @@ export class ScenaroWidget {
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        panel.style.transform = 'translateX(33.333%)';
+        panel.style.transform = `translateX(${100 - DOCKED_SHARE}%)`;
         overlay.style.opacity = '1';
       });
     });
+  }
+
+  /** No loader covers this panel, so the entrance starts once the slide is over. */
+  private async presentDockedPanel(iframe: HTMLIFrameElement): Promise<void> {
+    await Promise.all([whenIframeReady(iframe), wait(PANEL_SLIDE_MS)]);
+    if (this.iframe !== iframe) return;
+    await prepareExperience(iframe);
   }
 
   private expandPanel(catcher: HTMLElement) {
     if (!this.panel || this.panelMode === 'full') return;
     this.panelMode = 'full';
     this.isFullscreenAttachment = true;
-    if (this.iframe) this.iframe.style.pointerEvents = 'auto';
+    if (this.iframe) {
+      this.iframe.style.width = '100%';
+      this.iframe.style.pointerEvents = 'auto';
+    }
     this.panel.style.transform = 'translateX(0%)';
     catcher.remove();
     const panel = this.panel;
@@ -1142,7 +1158,7 @@ export class ScenaroWidget {
   private copy() {
     return assistantCopy(
       this.scriptEl?.dataset ?? {},
-      this.launcherLabel('floating', 'Conseiller'),
+      this.launcherLabel('floating', defaultLabels().adviser),
     );
   }
 
@@ -1405,7 +1421,7 @@ export class ScenaroWidget {
     });
     const waiting = buildWaiting(this.copy());
     waiting.style.visibility = 'hidden';
-    const cover = createLoaderFrame('parent', LOADER_STATUS, 'large');
+    const cover = createLoaderFrame('parent', undefined, 'large');
     veil.append(waiting, cover);
     document.documentElement.appendChild(veil);
     this.fadeVeil = veil;
