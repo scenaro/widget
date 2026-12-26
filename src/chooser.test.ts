@@ -3,6 +3,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { assistantCopy, buildChooser, buildDockChoices } from './chooser';
 
 describe('assistantCopy', () => {
+  beforeEach(() => document.documentElement.removeAttribute('lang'));
+
   it('uses the French defaults when the script has no labels', () => {
     expect(assistantCopy({}, '')).toEqual({
       name: 'Conseiller',
@@ -11,6 +13,28 @@ describe('assistantCopy', () => {
       immersiveLabel: 'En immersion',
       waiting: 'Le chat écrit arrive bientôt.',
     });
+  });
+
+  it.each(['fr', 'fr-CA', 'FR'])('keeps the French defaults on a %s page', (lang) => {
+    document.documentElement.lang = lang;
+    expect(assistantCopy({}, '').immersiveLabel).toBe('En immersion');
+  });
+
+  it.each(['en', 'en-US', 'de'])('uses the English defaults on a %s page', (lang) => {
+    document.documentElement.lang = lang;
+    expect(assistantCopy({}, '')).toEqual({
+      name: 'Adviser',
+      role: 'Available',
+      chatLabel: 'In writing',
+      immersiveLabel: 'Immersive',
+      waiting: 'Written chat is coming soon.',
+    });
+  });
+
+  it('keeps the attributes ahead of the page language', () => {
+    document.documentElement.lang = 'en';
+    const copy = assistantCopy({ assistantRole: 'Caviste', immersiveLabel: 'Entrer' }, 'Louis');
+    expect(copy).toMatchObject({ name: 'Louis', role: 'Caviste', immersiveLabel: 'Entrer' });
   });
 
   it('prefers the attributes, then the floating label', () => {

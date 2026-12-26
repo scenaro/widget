@@ -4,6 +4,7 @@
  * restore() puts the page back.
  */
 
+import { defaultLabels } from './page-language';
 import { coverDocument, type CoverSize } from './cover-loader';
 
 export type AppearanceName = 'takeover' | 'panel';
@@ -705,14 +706,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export const LOADER_STATUS = 'Chargement en cours';
 /** Full-screen cover: the hold bar is the progress. No status sentence. */
 export const IMMERSIVE_LOADER_STATUS = '';
 
 /** White cover that fills its parent. The immersive sweep pins it to the viewport. */
 export function createLoaderFrame(
   pin: 'viewport' | 'parent' = 'parent',
-  status = LOADER_STATUS,
+  status = defaultLabels().loading,
   size: CoverSize = pin === 'viewport' ? 'large' : 'standard',
 ): HTMLIFrameElement {
   const frame = document.createElement('iframe');

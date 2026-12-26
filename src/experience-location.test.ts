@@ -12,6 +12,14 @@ describe('experience location', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.staging.scenaro.io/v1/public/publications/pub-1');
     expect(fetchMock.mock.calls[0][1].credentials).toBe('omit');
   });
+  it('says in the console which publication has no experience URL', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ configuration: {} }) }));
+    await expect(locateExperience('pub-3')).rejects.toThrow('no experience URL');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toMatch(/pub-3.*configuration\.iframe_url/);
+    warn.mockRestore();
+  });
   it('keeps explicit shop overrides without a lookup', async () => {
     const fetchMock = vi.fn();vi.stubGlobal('fetch', fetchMock);
     expect(await locateExperience('pub-2', undefined, 'https://experience.example/custom'))
