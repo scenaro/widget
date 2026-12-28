@@ -8,3 +8,13 @@ export function detectStorefront(): StorefrontKind | null {
   if ((window as Window & { requirejs?: unknown }).requirejs) return 'magento';
   return null;
 }
+
+// Prefer the active storefront language over the browser's fallback language.
+export function storefrontLocale(): string | undefined {
+  if (detectStorefront() !== 'shopify') return undefined;
+  const shop = (window as Window & { Shopify?: { locale?: string } }).Shopify;
+  for (const tag of [shop?.locale, document.documentElement.lang]) {
+    if (tag && /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag)) return tag;
+  }
+  return undefined;
+}

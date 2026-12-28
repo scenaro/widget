@@ -3,7 +3,7 @@ import { assistantCopy, buildChooser, buildDockChoices, buildWaiting, ensureChoo
 import { defaultLabels } from './page-language';
 import { launcherMarkSvg } from './cover-loader';
 import { AppearanceName, appearanceOf, beginPageTakeover, createLoaderFrame, fadeLoader, IMMERSIVE_LOADER_STATUS, LOADER_FADE_MS, LOADER_HOLD_MS, PageTakeoverSession, pinHostPage, placeFixedBox, playLoader, visibleViewportBox } from './page-takeover';
-import { detectStorefront } from './storefront';
+import { detectStorefront, storefrontLocale } from './storefront';
 import { avoidShopifyPreviewBar } from './shopify-preview';
 import { isIframeMessage, isWidgetPayload, postToIframe, redirectUrl } from './message-boundary';
 import { locateExperience } from './experience-location';
@@ -453,7 +453,7 @@ export class ScenaroWidget {
     const sessionId = this.sessionId;
     const embedOverride = this.chatEmbed ? '' : this.scriptEl?.dataset.iframeUrl;
     iframe.src = await locateExperience(id, this.scriptEl?.src, embedOverride,
-      typeof this.metadata.language === 'string' ? this.metadata.language : undefined);
+      typeof this.metadata.language === 'string' ? this.metadata.language : storefrontLocale());
     if (sessionId !== this.sessionId) return;
     void whenIframeReady(iframe);
     iframe.allow = "microphone *; autoplay *";
