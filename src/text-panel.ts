@@ -11,16 +11,17 @@ const captions: Record<string, [string,string,string]> = {
 export function textPanel(frame: HTMLIFrameElement, title: string, close: () => void) {
   const language = document.documentElement.lang.toLowerCase().split(/[-_]/)[0] || 'fr';
   const [shrink, reopen, end] = captions[language] || captions.en;
-  const panel = document.createElement('aside');
+  const panel = document.createElement('scenaro-chat-panel');
   panel.id = 'scenaro-panel';
+  panel.setAttribute('role', 'complementary');
   panel.dataset.scenaroChrome = '1';
   panel.setAttribute('aria-label', title);
   const root = panel.attachShadow({mode:'open'});
   const style = document.createElement('style');
   style.textContent = `
-    :host { all:initial; display:block; position:fixed; right:max(16px,env(safe-area-inset-right));
-      bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--scenaro-preview-bar-height,0px));
-      z-index:2147483646; font:500 15px/1.3 system-ui,sans-serif; color:#272432; }
+    :host { all:initial!important; display:block!important; position:fixed!important; right:max(16px,env(safe-area-inset-right))!important;
+      bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--scenaro-preview-bar-height,0px))!important;
+      z-index:2147483646!important; font:500 15px/1.3 system-ui,sans-serif!important; color:#272432!important; direction:ltr!important; }
     section { width:min(386px,calc(100vw - 32px)); height:min(578px,calc(100dvh - 42px - var(--scenaro-preview-bar-height,0px)));
       display:grid; grid-template-rows:56px minmax(0,1fr); overflow:hidden; background:white;
       border-radius:22px; box-shadow:0 12px 54px #211d3926,0 0 0 1px #211d3914; }
@@ -34,7 +35,7 @@ export function textPanel(frame: HTMLIFrameElement, title: string, close: () => 
     button:hover { background:#f6f5f7; } button:focus-visible { outline:2px solid #98406b; }
     button.resume { color:white; background:#292634; width:54px; height:54px; box-shadow:0 4px 18px #25183132; }
     [hidden] {display:none!important} ::slotted(iframe) {width:100%;height:100%;display:block}
-    @media(max-width:480px){ :host {right:10px;bottom:calc(10px + env(safe-area-inset-bottom) + var(--scenaro-preview-bar-height,0px))}
+    @media(max-width:480px){ :host {right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom) + var(--scenaro-preview-bar-height,0px))!important}
       section {width:calc(100vw - 20px);height:min(74dvh,560px);grid-template-rows:48px minmax(0,1fr)} }`;
   const section = document.createElement('section');
   const header = document.createElement('header');
