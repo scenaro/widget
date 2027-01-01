@@ -1,5 +1,6 @@
+import { textPanel } from './text-panel';
 import { presentExperience, prepareExperience, whenIframeReady } from './experience-transition';
-import { assistantCopy, buildChooser, buildDockChoices, buildWaiting, ensureChooserStyles, isWideChooser, motionMs } from './chooser';
+import { textPublication, assistantCopy, buildChooser, buildDockChoices, ensureChooserStyles, isWideChooser, motionMs } from './chooser';
 import { defaultLabels } from './page-language';
 import { launcherMarkSvg } from './cover-loader';
 import { AppearanceName, appearanceOf, beginPageTakeover, createLoaderFrame, fadeLoader, IMMERSIVE_LOADER_STATUS, LOADER_FADE_MS, LOADER_HOLD_MS, PageTakeoverSession, pinHostPage, placeFixedBox, playLoader, visibleViewportBox } from './page-takeover';
@@ -53,6 +54,11 @@ export class ScenaroWidget {
   private shell: LaunchShell = 'appearance';
   private nextShell: LaunchShell | null = null;
   private chatEmbed = false;
+  private activePublication = '';
+
+  private textPublicationId() {
+    return textPublication(this.publicationId, this.scriptEl?.dataset.chatPublicationId);
+  }
   private nextChat = false;
   private chooser: HTMLElement | null = null;
   private chooserBackdrop: HTMLElement | null = null;
@@ -140,6 +146,8 @@ export class ScenaroWidget {
       ? config.publicationId.trim()
       : this.publicationId;
 
+    this.activePublication = publicationId;
+
     // Store metadata if provided
     if (config?.metadata) {
       this.metadata = { ...this.metadata, ...config.metadata };
@@ -197,6 +205,11 @@ export class ScenaroWidget {
       window.setTimeout(removeOverlay, 520);
     }
 
+    if (panel && this.chatEmbed) {
+      panel.remove();
+      this.floatingButton?.focus({ preventScroll: true });
+      return;
+    }
     if (panel) {
       panel.style.transform = 'translateX(100%)';
       const remove = () => {
@@ -399,7 +412,7 @@ export class ScenaroWidget {
         this.engine.setIframe(this.iframe);
       }
 
-      await this.engine.initialize(this.publicationId);
+      await this.engine.initialize(this.activePublication || this.publicationId);
     } catch (error) {
       console.error(`[Scenaro] Failed to load adapter ${adapterName}:`, error);
     }
@@ -456,7 +469,13 @@ export class ScenaroWidget {
       typeof this.metadata.language === 'string' ? this.metadata.language : storefrontLocale());
     if (sessionId !== this.sessionId) return;
     void whenIframeReady(iframe);
-    iframe.allow = "microphone *; autoplay *";
+    if (this.chatEmbed) {
+      const url = new URL(iframe.src);
+      url.searchParams.set('mode', 'text');
+      url.searchParams.set('auto-start', 'true');
+      iframe.src = url.toString();
+    }
+    iframe.allow = this.chatEmbed ? "microphone 'none'; camera 'none'; autoplay 'none'" : "microphone *; autoplay *";
     iframe.style.border = 'none';
     iframe.style.zIndex = '2147483647';
     iframe.style.pointerEvents = 'auto';
@@ -603,7 +622,7 @@ export class ScenaroWidget {
       shell.className = 'scenaro-dock';
       shell.dataset.scenaroChrome = '1';
       if (this.buttonTone() === 'black') shell.classList.add('is-black');
-      shell.append(button, buildDockChoices(this.copy()));
+      shell.append(button, buildDockChoices(this.copy(), !!this.textPublicationId()));
       shell.addEventListener('click', (event) => {
         const target = event.target as HTMLElement | null;
         const choiceEl = target?.closest<HTMLButtonElement>('[data-scenaro-choice]');
@@ -1107,14 +1126,15 @@ export class ScenaroWidget {
 
   /** Puts the open conversation on the cart. A later theme add keeps the attributes. */
   private async stampCart(conversationId: string, userId: string): Promise<void> {
-    if (!this.publicationId) return;
-    const key = `${conversationId}:${userId}:${this.publicationId}`;
+    const publicationId = this.activePublication || this.publicationId;
+    if (!publicationId) return;
+    const key = `${conversationId}:${userId}:${publicationId}`;
     if (this.stampedConversation === key) return;
     const engine = this.engine as { markConversation?: (mark: { userId: string; conversationId: string; publicationId: string }) => Promise<void> } | null;
     if (!engine || typeof engine.markConversation !== 'function') return;
     this.stampedConversation = key;
     try {
-      await engine.markConversation({ userId, conversationId, publicationId: this.publicationId });
+      await engine.markConversation({ userId, conversationId, publicationId });
     } catch (error) {
       this.stampedConversation = '';
       console.warn('[Scenaro] cart mark skipped', error);
@@ -1170,7 +1190,7 @@ export class ScenaroWidget {
     }
     const wide = isWideChooser();
     const copy = this.copy();
-    const chooser = buildChooser(copy, wide ? 'popup' : 'sheet');
+    const chooser = buildChooser(copy, wide ? 'popup' : 'sheet', !!this.textPublicationId());
     chooser.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
       const choiceEl = target?.closest<HTMLButtonElement>('[data-scenaro-choice]');
@@ -1279,14 +1299,9 @@ export class ScenaroWidget {
 
   private chooseChat() {
     this.dismissChooser();
-    const wide = isWideChooser();
-    const publicationId = (this.scriptEl?.dataset.chatPublicationId || '').trim();
-    this.metadata = { ...this.metadata, entry: 'floating', mode: 'text', page: location.href };
-    if (!publicationId) {
-      this.mountChatWaiting(wide);
-      return;
-    }
-    this.nextShell = wide ? 'chat' : 'fade';
+    const publicationId = this.textPublicationId();
+    if (!publicationId) return;
+    this.nextShell = 'chat';
     this.nextChat = true;
     void this.open({
       publicationId,
@@ -1301,132 +1316,16 @@ export class ScenaroWidget {
     void this.open({ metadata: { entry: 'floating', mode: 'immersive', page: location.href } });
   }
 
-  /** Right-hand chat column. The page stays in place. */
-  private mountChatPanel(iframe: HTMLIFrameElement | null) {
-    const ms = motionMs(240);
-    ensureChooserStyles();
-    const overlay = document.createElement('div');
-    overlay.id = 'scenaro-overlay';
-    Object.assign(overlay.style, {
-      position: 'fixed',
-      inset: '0',
-      display: 'block',
-      background: 'rgba(26, 24, 32, 0.18)',
-      zIndex: '2147483645',
-      opacity: '0',
-      transition: `opacity ${ms}ms ease`,
-    });
-    overlay.appendChild(document.createElement('span'));
-    overlay.addEventListener('click', (event) => {
-      event.preventDefault();
-      this.close();
-    });
-    document.body.appendChild(overlay);
-    this.overlay = overlay;
-
-    const panel = document.createElement('aside');
-    panel.id = 'scenaro-panel';
-    panel.className = 'scenaro-glass-panel';
-    panel.setAttribute('aria-label', this.copy().name);
-    Object.assign(panel.style, {
-      position: 'fixed',
-      top: '0',
-      right: '0',
-      width: '40vw',
-      height: '100%',
-      zIndex: '2147483646',
-      transform: 'translateX(100%)',
-      transition: `transform ${ms}ms cubic-bezier(0.22, 1, 0.36, 1)`,
-      overflow: 'hidden',
-      backdropFilter: 'none',
-    });
-    panel.style.setProperty('-webkit-backdrop-filter', 'none');
-    let waiting: HTMLElement | null = null;
-    if (iframe) {
-      Object.assign(iframe.style, {
-        position: 'absolute',
-        inset: '0',
-        width: '100%',
-        height: '100%',
-        zIndex: '0',
-        opacity: '0',
-        pointerEvents: 'auto',
-        transition: `opacity ${motionMs(LOADER_FADE_MS)}ms ease`,
-      });
-      panel.appendChild(iframe);
-    } else {
-      waiting = buildWaiting(this.copy());
-      waiting.style.visibility = 'hidden';
-      panel.appendChild(waiting);
-    }
-    const cover = createLoaderFrame('parent');
-    panel.append(cover);
+  private mountChatPanel(iframe: HTMLIFrameElement) {
+    const panel = textPanel(iframe, this.copy().name, () => this.close());
     document.body.appendChild(panel);
     this.panel = panel;
-    this.panelMode = 'full';
     this.setLaunchersHidden(true);
-    let settled = false;
-    requestAnimationFrame(() => {
-      overlay.style.opacity = '1';
-      if (settled) return;
-      panel.style.transform = 'translateX(0)';
+    void whenIframeReady(iframe).then(async () => {
+      if (this.panel !== panel) return;
+      await prepareExperience(iframe);
+      if (this.panel === panel) presentExperience(iframe);
     });
-    void this.playPanelLoader(panel, cover, iframe, waiting, ms, () => {
-      settled = true;
-    });
-  }
-
-  /** The cover iframe only paints once the slide transform is gone. */
-  private async playPanelLoader(
-    panel: HTMLElement,
-    cover: HTMLIFrameElement,
-    iframe: HTMLIFrameElement | null,
-    waiting: HTMLElement | null,
-    openMs: number,
-    settle: () => void,
-  ) {
-    await wait(openMs);
-    if (this.panel !== panel) return;
-    settle();
-    panel.style.transition = 'none';
-    panel.style.transform = 'none';
-    cover.style.opacity = '1';
-    void panel.offsetWidth;
-    await wait(50);
-    if (this.panel !== panel) return;
-    const ready = iframe ? whenIframeReady(iframe) : Promise.resolve();
-    await playLoader(cover, motionMs(LOADER_HOLD_MS), 0, true);
-    await ready;
-    if (this.panel !== panel) return;
-    if (iframe) await prepareExperience(iframe);
-    if (waiting) waiting.style.visibility = '';
-    await fadeLoader(cover, motionMs(LOADER_FADE_MS));
-    if (this.panel !== panel) return;
-    cover.remove();
-    if (iframe) presentExperience(iframe);
-  }
-
-  private mountChatWaiting(wide: boolean) {
-    if (wide) {
-      this.mountChatPanel(null);
-      return;
-    }
-    const veil = document.createElement('div');
-    veil.dataset.scenaroChrome = '1';
-    Object.assign(veil.style, {
-      position: 'fixed',
-      inset: '0',
-      zIndex: '2147483646',
-      background: '#fff',
-    });
-    const waiting = buildWaiting(this.copy());
-    waiting.style.visibility = 'hidden';
-    const cover = createLoaderFrame('parent', undefined, 'large');
-    veil.append(waiting, cover);
-    document.documentElement.appendChild(veil);
-    this.fadeVeil = veil;
-    this.setLaunchersHidden(true);
-    void this.playMobileLoader(cover, null, waiting, veil);
   }
 
   /** Mobile: same loader as the desktop cover, then the iframe. No block sweep. */

@@ -268,7 +268,13 @@ export function ensureChooserStyles(): void {
 }
 
 /** Offer only available entry points. Written conversation is inside the experience. */
-export function buildDockChoices(copy: AssistantCopy): HTMLElement {
+export function textPublication(main: string, value?: string): string {
+  const id = (value || '').trim().toLowerCase();
+  return main.trim() && id !== main.trim().toLowerCase() &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id) ? id : '';
+}
+
+export function buildDockChoices(copy: AssistantCopy, withChat = false): HTMLElement {
   ensureChooserStyles();
   const choices = document.createElement('div');
   choices.className = 'scenaro-dock-choices';
@@ -280,13 +286,14 @@ export function buildDockChoices(copy: AssistantCopy): HTMLElement {
   track.appendChild(Object.assign(document.createElement('div'), { className: 'scenaro-dock-bar' }));
   inner.append(
     track,
+    ...(withChat ? [choiceButton('chat', copy.chatLabel)] : []),
     choiceButton('immersive', copy.immersiveLabel),
   );
   choices.appendChild(inner);
   return choices;
 }
 
-export function buildChooser(copy: AssistantCopy, variant: 'popup' | 'sheet'): HTMLElement {
+export function buildChooser(copy: AssistantCopy, variant: 'popup' | 'sheet', withChat = false): HTMLElement {
   ensureChooserStyles();
   const root = document.createElement('div');
   root.id = 'scenaro-chooser';
@@ -376,6 +383,7 @@ export function buildChooser(copy: AssistantCopy, variant: 'popup' | 'sheet'): H
   const choices = document.createElement('div');
   Object.assign(choices.style, { display: 'flex', flexDirection: 'column', gap: '8px' });
   choices.append(
+    ...(withChat ? [choiceButton('chat', copy.chatLabel)] : []),
     choiceButton('immersive', copy.immersiveLabel),
   );
   root.append(head, choices);
@@ -414,10 +422,6 @@ function choiceButton(action: 'chat' | 'immersive', label: string): HTMLButtonEl
   button.type = 'button';
   button.className = 'scenaro-glass-choice';
   button.dataset.scenaroChoice = action;
-  if (action === 'chat') {
-    button.disabled = true;
-    button.title = defaultLabels().waiting;
-  }
   const icon = document.createElement('span');
   icon.className = 'scenaro-choice-icon';
   icon.innerHTML = action === 'chat' ? penIcon() : ringIcon();

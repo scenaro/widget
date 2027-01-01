@@ -1,9 +1,10 @@
 {
   "cohort": 0,
-  "stable": "2026-12-28-storefront-locale",
-  "beta": "2026-12-28-storefront-locale",
-  "release": "2026-12-28-storefront-locale",
+  "stable": "2027-01-01-storefront-text",
+  "beta": "2027-01-01-storefront-text",
+  "release": "2027-01-01-storefront-text",
   "keep": [
+    "2026-12-28-storefront-locale",
     "2026-12-26-panel-present",
     "2026-11-27-shopify-cart-drawer",
     "2026-11-27-shopify-preview-bar",

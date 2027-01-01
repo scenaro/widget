@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 // @vitest-environment jsdom
-import { assistantCopy, buildChooser, buildDockChoices } from './chooser';
+import { textPublication, assistantCopy, buildChooser, buildDockChoices } from './chooser';
 
 describe('assistantCopy', () => {
   beforeEach(() => document.documentElement.removeAttribute('lang'));
@@ -60,5 +60,23 @@ describe('available conversation entry points', () => {
     const entry = menu.querySelector<HTMLButtonElement>('[data-scenaro-choice="immersive"]');
     expect(entry).not.toBeNull();
     expect(entry?.disabled).toBe(false);
+  });
+});
+
+describe('separate written publication', () => {
+  const main = 'abcdef01-1111-4111-8111-111111111111';
+  it('only accepts a distinct public UUID', () => {
+    for (const candidate of [undefined, '', main.toUpperCase(), 'invalid', main + '-']) {
+      expect(textPublication(main, candidate)).toBe('');
+    }
+    expect(textPublication('', main)).toBe('');
+    expect(textPublication(main, '  ABCDEF02-1111-4111-8111-111111111111 ')).toBe(main.replace('01-', '02-'));
+  });
+  it.each(['dock', 'popup', 'sheet'] as const)('shows two enabled choices in %s', (variant) => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    const copy = assistantCopy({ chatLabel: 'Write' }, '');
+    const menu = variant === 'dock' ? buildDockChoices(copy, true) : buildChooser(copy, variant, true);
+    expect(menu.querySelectorAll('button[data-scenaro-choice]:enabled')).toHaveLength(2);
+    expect(menu.querySelector('[data-scenaro-choice="chat"]')?.textContent).toContain('Write');
   });
 });

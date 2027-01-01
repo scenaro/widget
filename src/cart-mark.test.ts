@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { ScenaroWidget } from './widget';
 
-it('stamps the cart once when the session reports a conversation', async () => {
+it.each([undefined, 'text-publication'])('attributes the cart once to the active publication %s', async activePublication => {
   const widget: any = Object.create(ScenaroWidget.prototype);
   const frame = document.createElement('iframe');
   frame.src = 'https://experience.example/';
@@ -10,6 +10,7 @@ it('stamps the cart once when the session reports a conversation', async () => {
   const markConversation = vi.fn().mockResolvedValue(undefined);
   Object.assign(widget, {
     iframe: frame,
+    activePublication,
     publicationId: 'pub-1',
     stampedConversation: '',
     experienceActive: false,
@@ -34,6 +35,6 @@ it('stamps the cart once when the session reports a conversation', async () => {
   expect(markConversation).toHaveBeenCalledWith({
     userId: '7',
     conversationId: 'conv-1',
-    publicationId: 'pub-1',
+    publicationId: activePublication || 'pub-1',
   });
 });
